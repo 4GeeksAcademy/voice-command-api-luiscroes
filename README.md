@@ -17,6 +17,59 @@ _Estas instrucciones tambien estan disponibles en [espanol](./README.es.md)._
 
 ---
 
+## ✅ Implementation (Luis Croes)
+
+The backend is fully implemented. Quick start:
+
+```bash
+cp .env.example .env              # then paste your Groq key into GROQ_API_KEY
+cp frontend/.env.example frontend/.env
+uv sync
+uv run uvicorn src.main:app --reload      # API on http://127.0.0.1:8000 (docs at /docs)
+cd frontend && npm install && npm run dev # UI on http://localhost:5173
+```
+
+### How a voice command flows
+
+```text
+microphone ─► POST /transcribe ─► Groq Whisper (speech-to-text)
+                                   │
+                                   ▼
+                     same logic as POST /instruction
+                     (Groq LLM ─► {"endpoint", "method", "params"})
+                                   │
+                                   ▼
+                     task action on the in-memory list ─► {transcription, instruction, result}
+```
+
+| File | Responsibility |
+|---|---|
+| `src/app/services/task_store.py` | Module-level `tasks` list and CRUD helpers. IDs come from a counter, so they are never reused after a delete. |
+| `src/app/services/instruction_router.py` | System prompt + Groq call (`temperature=0`, JSON mode). Validates the answer and retries once if it is not valid routing JSON. No hard-coded intent rules. |
+| `src/app/services/executor.py` | Runs the routed action against the task store. |
+| `src/app/services/transcription.py` | Speech-to-text with Groq Whisper. |
+| `src/app/api/routes/*.py` | Thin FastAPI routers: `/tasks`, `/instruction`, `/transcribe`. |
+
+### Endpoints
+
+| Method | Path | Success | Errors |
+|---|---|---|---|
+| GET | `/tasks` | 200, list of tasks | |
+| POST | `/tasks` | 201, created task | 422 invalid body |
+| PUT | `/tasks/{task_id}` | 200, replaced task | 404, 422 |
+| PATCH | `/tasks/{task_id}` | 200, updated task | 404, 422 |
+| DELETE | `/tasks/{task_id}` | 200, `{"message": ...}` | 404 |
+| POST | `/instruction` | 200, routing JSON only (nothing is executed) | 422, 502 |
+| POST | `/transcribe` | 200, `{transcription, instruction, result}` (audio as `multipart/form-data` field `file`, or JSON `{"transcription": "..."}`) | 400, 404, 422, 502 |
+
+### Prompt design
+
+The system prompt lists the five allowed calls with their exact JSON shape, forbids any text outside the JSON object, explains how to find a task id from the current list (by number or by title, in Spanish or English), and falls back to the safe `GET /tasks` when the request is unclear. The current task list is sent with every request so the model can resolve phrases like "mark buy milk as done" to the right id.
+
+### Security
+
+`.env` is listed in `.gitignore`; only `.env.example` (with a placeholder) is committed. CORS allows only the origins in `ALLOWED_ORIGINS`.
+
 ## 🎯 Your challenge
 
 This repository is the starter template for the **Voice Command API** project.
