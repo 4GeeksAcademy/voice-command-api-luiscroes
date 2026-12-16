@@ -1,47 +1,50 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, status
 
 from src.app.schemas.voice import Task, TaskCreate, TaskReplace, TaskUpdate
+from src.app.services import task_store
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
 
-@router.get("", response_model=list[Task])
-def get_tasks() -> list[Task]:
-    raise_not_implemented("GET /tasks")
+@router.get("", response_model=list[Task], summary="List all tasks")
+def get_tasks() -> list[dict]:
+    return task_store.list_tasks()
 
 
-@router.post("", response_model=Task, status_code=status.HTTP_201_CREATED)
-def create_task(payload: TaskCreate) -> Task:
-    _ = payload
-    raise_not_implemented("POST /tasks")
+@router.post(
+    "",
+    response_model=Task,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a task",
+)
+def create_task(payload: TaskCreate) -> dict:
+    return task_store.create_task(payload)
 
 
-@router.put("/{task_id}", response_model=Task)
-def replace_task(
-    task_id: int,
-    payload: TaskReplace,
-) -> Task:
-    _ = (task_id, payload)
-    raise_not_implemented("PUT /tasks/{task_id}")
+@router.put(
+    "/{task_id}",
+    response_model=Task,
+    summary="Replace a task",
+    responses={404: {"description": "Task not found"}},
+)
+def replace_task(task_id: int, payload: TaskReplace) -> dict:
+    return task_store.replace_task(task_id, payload)
 
 
-@router.patch("/{task_id}", response_model=Task)
-def update_task(
-    task_id: int,
-    payload: TaskUpdate,
-) -> Task:
-    _ = (task_id, payload)
-    raise_not_implemented("PATCH /tasks/{task_id}")
+@router.patch(
+    "/{task_id}",
+    response_model=Task,
+    summary="Update a task's title and/or done status",
+    responses={404: {"description": "Task not found"}},
+)
+def update_task(task_id: int, payload: TaskUpdate) -> dict:
+    return task_store.update_task(task_id, payload)
 
 
-@router.delete("/{task_id}")
+@router.delete(
+    "/{task_id}",
+    summary="Delete a task",
+    responses={404: {"description": "Task not found"}},
+)
 def delete_task(task_id: int) -> dict[str, str]:
-    _ = task_id
-    raise_not_implemented("DELETE /tasks/{task_id}")
-
-
-def raise_not_implemented(endpoint: str) -> None:
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail=f"Template endpoint pending implementation: {endpoint}",
-    )
+    return task_store.delete_task(task_id)
